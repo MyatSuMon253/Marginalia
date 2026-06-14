@@ -1,0 +1,220 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  MEMBER
+  ADMIN
+}
+
+enum BorrowStatus {
+  BORROWED
+  RETURNED
+  OVERDUE
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  phone        String?
+  role         UserRole  @default(MEMBER)
+  points       Int       @default(0)
+  totalSpent   Float     @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  borrows      Borrow[]
+  reviews      Review[]
+  suggestions  Suggestion[]
+  payments     Payment[]
+  bookRequests BookRequest[]
+  tradeIns     TradeIn[]
+  answers      Answer[]
+}
+
+model Book {
+  id              String   @id @default(uuid())
+  title           String
+  author          String
+  isbn            String?  @unique
+  category        String
+  subCategory     String?
+  description     String?
+  coverImageUrl   String?
+  pageCount       Int?
+  publishedYear   Int?
+  isForSale       Boolean  @default(false)
+  salePrice       Float?
+  isForBorrow     Boolean  @default(true)
+  borrowDuration  Int      @default(14)
+  totalCopies     Int      @default(1)
+  availableCopies Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  borrows         Borrow[]
+  reviews         Review[]
+  suggestions     Suggestion[]
+  bookClubPicks   BookClubPick[]
+  tradeIns        TradeIn[]
+  quotes          Quote[]
+  answers         Answer[]
+}
+
+model Quote {
+  id        String   @id @default(uuid())
+  bookId    String
+  content   String
+  pageNo    Int?
+  addedBy   String?
+  createdAt DateTime @default(now())
+
+  book      Book     @relation(fields: [bookId], references: [id])
+
+  @@index([bookId])
+}
+
+model Borrow {
+  id          String       @id @default(uuid())
+  userId      String
+  bookId      String
+  borrowedAt  DateTime     @default(now())
+  dueDate     DateTime
+  returnedAt  DateTime?
+  status      BorrowStatus @default(BORROWED)
+  overdueDays Int          @default(0)
+  overdueFine Float        @default(0)
+  createdAt   DateTime     @default(now())
+
+  user        User         @relation(fields: [userId], references: [id])
+  book        Book         @relation(fields: [bookId], references: [id])
+
+  @@index([userId])
+  @@index([bookId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model Review {
+  id         String       @id @default(uuid())
+  userId     String
+  bookId     String
+  rating     Int
+  title      String?
+  content    String
+  status     ReviewStatus @default(PENDING)
+  reviewedAt DateTime?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  user       User         @relation(fields: [userId], references: [id])
+  book       Book         @relation(fields: [bookId], references: [id])
+
+  @@index([bookId])
+  @@index([status])
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  userId        String
+  amount        Float
+  screenshotUrl String
+  status        PaymentStatus @default(PENDING)
+  adminNote     String?
+  pointsAwarded Int           @default(0)
+  createdAt     DateTime      @default(now())
+  reviewedAt    DateTime?
+
+  user          User          @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+}
+
+model BookClubPick {
+  id          String   @id @default(uuid())
+  bookId      String
+  month       Int
+  year        Int
+  meetingDate DateTime?
+  meetingLink String?
+  description String?
+  createdAt   DateTime @default(now())
+
+  book        Book     @relation(fields: [bookId], references: [id])
+
+  @@unique([bookId, month, year])
+  @@index([month, year])
+}
+
+model Suggestion {
+  id              String   @id @default(uuid())
+  userId          String
+  bookId          String?
+  category        String?
+  suggestedUserId String?
+  content         String
+  createdAt       DateTime @default(now())
+
+  user            User     @relation(fields: [userId], references: [id])
+  book            Book?    @relation(fields: [bookId], references: [id])
+}
+
+model BookRequest {
+  id          String   @id @default(uuid())
+  userId      String
+  title       String
+  author      String?
+  isAudiobook Boolean  @default(false)
+  note        String?
+  isFulfilled Boolean  @default(false)
+  fulfilledAt DateTime?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+model TradeIn {
+  id         String   @id @default(uuid())
+  userId     String
+  bookId     String
+  condition  String
+  tradeValue Float?
+  status     String   @default("PENDING")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id])
+  book       Book     @relation(fields: [bookId], references: [id])
+}
+
+model Answer {
+  id        String   @id @default(uuid())
+  userId    String
+  question  String
+  bookId    String?
+  content   String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  book      Book?    @relation(fields: [bookId], references: [id])
+}
